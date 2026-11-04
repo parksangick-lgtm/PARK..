@@ -281,7 +281,9 @@ def build_frontmatter(
 #: 노트 이름 맨 앞의 번호. 구분자는 `-` 말고도 `.`, `_`, 공백을 인정한다.
 #: `-` 만 세면 사람이 손으로 만든 `20.옵시디언...` 같은 이름이 안 세어져서,
 #: 다음 번호가 20 으로 다시 나오고 번호가 겹친다.
-NUMBER_PREFIX_RE = re.compile(r"^(\d+)[-._ ]")
+#: 번호는 세 자리까지만 센다 — 위키 폴더에 날짜 이름 노트(`2026-10-30.md`)가 있으면
+#: `\d+` 는 2026 을 가장 큰 번호로 읽어 새 노트를 `2027-…` 로 붙였다(2026-10-30, 기록장 #105).
+NUMBER_PREFIX_RE = re.compile(r"^(\d{1,3})[-._ ]")
 
 
 def existing_numbers(directory: Path) -> dict:
@@ -572,6 +574,13 @@ def main() -> int:
             # 번호를 자동으로 붙였을 때만: 같은 번호가 둘 이상이면 지금 알린다.
             # 알리지 않으면 저장은 성공한 것으로 보이고, 겹침은 한참 뒤에 발견된다.
             warn_duplicate_numbers(path.parent)
+            # 앞 노트의 가장 큰 번호를 같이 찍는다 — 새 번호가 그 +1 인지 눈으로 맞춰 볼 수 있게.
+            others = {n: [x for x in names if x != path.name]
+                      for n, names in existing_numbers(path.parent).items()}
+            others = {n: names for n, names in others.items() if names}
+            if others:
+                top = max(others)
+                print(f"앞 노트의 가장 큰 번호: {top} ({others[top][0]})")
     return 0
 
 
