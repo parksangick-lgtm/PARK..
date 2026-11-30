@@ -1,0 +1,16 @@
+{
+  "name": "park-market",
+  "owner": {
+    "name": "parksangick-lgtm"
+  },
+  "metadata": {
+    "description": "개인 스킬 묶음 — 원본 스킬에서 자동으로 만든 사본"
+  },
+  "plugins": [
+    {
+      "name": "park-skills",
+      "source": "./plugins/park-skills",
+      "description": "푸드벨 사이트 작업 · 웹 화면 시험 · 스킬 개선 기록 · 5번 저장 · 6번 복습 스킬 다섯 개"
+    }
+  ]
+}
