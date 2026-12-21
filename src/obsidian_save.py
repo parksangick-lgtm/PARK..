@@ -287,10 +287,15 @@ NUMBER_PREFIX_RE = re.compile(r"^(\d{1,3})[-._ ]")
 
 
 def existing_numbers(directory: Path) -> dict:
-    """폴더 안 노트들의 `번호 -> [파일 이름]` 표를 만든다."""
+    """폴더와 바로 아래 주제 폴더 안 노트들의 `번호 -> [파일 이름]` 표를 만든다.
+
+    위키를 주제별 폴더(`사이트`, `서류웹` …)로 나눠도 번호는 하나로 이어진다(2026-12-21).
+    폴더 하나만 세면 주제마다 번호가 1부터 다시 시작한다. `.obsidian` 같은 숨은 폴더는 뺀다.
+    """
     found: dict = {}
     if directory.is_dir():
-        for item in sorted(directory.glob("*.md")):
+        items = [*directory.glob("*.md"), *directory.glob("[!.]*/*.md")]
+        for item in sorted(items, key=lambda p: p.name):
             match = NUMBER_PREFIX_RE.match(item.stem)
             if match:
                 found.setdefault(int(match.group(1)), []).append(item.name)
@@ -344,6 +349,11 @@ def _unique_path(path: Path) -> Path:
     raise RuntimeError(f"이름이 겹치는 파일이 너무 많습니다: {path}")
 
 
+def has_topic_dir(directory: Path, topic: str) -> bool:
+    """대상 폴더 안에 `주제` 이름의 폴더가 있는가."""
+    return bool(topic.strip()) and (directory / sanitize_filename(topic)).is_dir()
+
+
 def target_path(
     vault: Path,
     title: str,
@@ -351,8 +361,12 @@ def target_path(
     filename: str | None = None,
     date_prefix: bool = False,
     auto_number: bool = False,
+    topic: str = "",
 ) -> Path:
     """볼트 안의 저장 위치를 계산한다(볼트 밖으로 나가지 못하게 막는다).
+
+    topic(노트의 `주제`)과 같은 이름의 폴더가 대상 폴더 안에 이미 있으면 그 안에 넣는다.
+    없으면 만들지 않고 대상 폴더에 그대로 넣는다. 번호는 대상 폴더 전체에서 센다.
 
     폴더 이름이 볼트 폴더 이름과 같으면 그 한 단계는 건너뛴다. 예를 들어
     `바이브코딩-위키` 폴더 자체를 볼트로 열어 둔 사람에게 `--folder 바이브코딩-위키`
@@ -386,6 +400,9 @@ def target_path(
         stem = f"{datetime.now().strftime('%Y-%m-%d')} {stem}"
     elif auto_number:
         stem = f"{next_number(directory)}-{stem.lstrip('-')}"
+
+    if has_topic_dir(directory, topic):
+        directory = directory / sanitize_filename(topic)
 
     path = directory / f"{stem}.md"
     if not path.resolve().parent.is_relative_to(vault):
@@ -421,7 +438,8 @@ def save_note(
         if isinstance(vault, Path)
         else resolve_vault_for_folder(vault, folder, allow_new_folder)
     )
-    path = target_path(vault_path, title, folder, filename, date_prefix, auto_number)
+    path = target_path(vault_path, title, folder, filename, date_prefix, auto_number,
+                       topic=(extra or {}).get("주제", ""))
 
     body = body.strip()
     if not body:
@@ -573,10 +591,14 @@ def main() -> int:
         if args.auto_number:
             # 번호를 자동으로 붙였을 때만: 같은 번호가 둘 이상이면 지금 알린다.
             # 알리지 않으면 저장은 성공한 것으로 보이고, 겹침은 한참 뒤에 발견된다.
-            warn_duplicate_numbers(path.parent)
+            # 주제 폴더에 넣었으면 한 단계 위(위키 전체)에서 본다.
+            topic = extra.get("주제", "").strip()
+            in_topic = bool(topic) and path.parent.name == sanitize_filename(topic)
+            base = path.parent.parent if in_topic else path.parent
+            warn_duplicate_numbers(base)
             # 앞 노트의 가장 큰 번호를 같이 찍는다 — 새 번호가 그 +1 인지 눈으로 맞춰 볼 수 있게.
             others = {n: [x for x in names if x != path.name]
-                      for n, names in existing_numbers(path.parent).items()}
+                      for n, names in existing_numbers(base).items()}
             others = {n: names for n, names in others.items() if names}
             if others:
                 top = max(others)
