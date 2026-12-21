@@ -35,7 +35,9 @@ FOLDER = "바이브코딩-위키"
 hits = [v for v in detect_vaults() if vault_has_folder(v, FOLDER)]
 for v in hits:
     d = v if v.name == FOLDER else v / FOLDER
-    notes = sorted(p.name for p in d.glob("*.md"))
+    # 노트는 주제별 폴더(사이트 · 서류웹 …) 안에 있다(2026-12-21) — 폴더까지 찍는다
+    notes = sorted(p.relative_to(d).as_posix() for p in d.rglob("*.md")
+                   if not any(x.startswith(".") for x in p.relative_to(d).parts))
     print(f"{d}  ({len(notes)}장)")
     for n in notes:
         print("  ", n)
@@ -132,12 +134,15 @@ python ~/.claude/skills/obsidian-save/obsidian_save.py \
   --title "복습-2026-09-18" \
   --folder "바이브코딩-위키" \
   --tags "바이브코딩,학습,복습" \
+  --prop "주제=복습" \
   --file "<본문파일경로>"
 ```
 
 - **제목은 `복습-날짜`** 형태. 위키 노트와 한눈에 구분된다.
 - **`--auto-number` 를 쓰지 않는다.** 복습 노트가 위키 번호(35, 36…)를 가져가면
-  작업 노트의 번호가 끊긴다. 같은 폴더에 두되 번호는 작업 노트만 쓴다.
+  작업 노트의 번호가 끊긴다. 번호는 작업 노트만 쓴다.
+- **`주제=복습` 을 꼭 넣는다.** 스크립트가 그 값을 보고 위키 안 `복습` 폴더에 넣는다(2026-12-21).
+  지난 복습 노트도 그 폴더에서 찾는다.
 - 같은 날 두 번 복습해도 괜찮다 — 스크립트가 `복습-2026-09-18 2.md` 로 만든다.
 
 복습 노트 본문 틀:
